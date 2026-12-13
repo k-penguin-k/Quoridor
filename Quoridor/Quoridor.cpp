@@ -9,8 +9,8 @@
 
 // ゲームルール
 struct GameConfig {
-	int board_size=9;
-	int initial_walls=10;
+    int board_size=9;
+    int initial_walls=10;
 };
 
 // 盤面上のマスを表す座標
@@ -67,6 +67,11 @@ struct Layout {
     int info_column_width = 160;
     int info_column_height = 100;
 
+    int mode_button_posx = 500;
+    int mode_button_posy = 360;
+    int mode_button_width = 80;
+    int mode_button_height = 40;
+
     Layout() = default;
 
     int BoardWidth(const GameConfig& config) const {
@@ -83,12 +88,14 @@ struct Layout {
     int CellY(int row) const {
         return board_y + wall_thickness * (row + 1) + cell_size * row;
     }
-    
+
     // 盤面サイズに伴う情報欄の移動
     void Update(const GameConfig& config) {
         int board_width = BoardWidth(config);
         info_column_posx = board_x + board_width + 30;
         info_column_posy = board_y;
+        mode_button_posx = info_column_posx;
+        mode_button_posy = info_column_posy + info_column_height * 2 + 50;
     }
 };
 
@@ -215,7 +222,7 @@ public:
         int dx = opponentpos.col - currentpos.col;
         int dy = opponentpos.row - currentpos.row;
         Position behind_opponent = { opponentpos.col + dx, opponentpos.row + dy };
-        
+
         // 相手の真後ろが移動先であれば、まっすぐジャンプ
         if (newpos == behind_opponent) {
             return true;
@@ -381,7 +388,7 @@ private:
 // 描画
 class Renderer {
 public:
-    
+
     explicit Renderer(
         const Layout& layout
     )
@@ -432,7 +439,7 @@ public:
                     DrawRectangle(x, y, layout_.wall_thickness, layout_.cell_size, DARKBROWN);
                 }
                 if (cell.bottom_wall_) {
-                    int x = layout_.board_x 
+                    int x = layout_.board_x
                             + layout_.wall_thickness * (col + 1)
                             + layout_.cell_size * col;
                     int y = layout_.board_y
@@ -508,21 +515,24 @@ public:
     }
 
     // プレイヤー情報・残り壁数・現在のターンを表示
-    void DrawInfoColumn(const Player& player1, const Player& player2, const bool player1_turn) {
+    void DrawInfoColumn(const Player& player1, const Player& player2, const bool player1_turn, const bool game_over) {
         int x = layout_.info_column_posx;
         int y = layout_.info_column_posy;
 
         // 現在プレイヤーに枠を表示
-        if (player1_turn) {
-            DrawRectangle(x, y + 130,
-                layout_.info_column_width, 100,
-                RED);
+        if (!game_over) {
+            if (player1_turn) {
+                DrawRectangle(x, y + 130,
+                    layout_.info_column_width, 100,
+                    RED);
+            }
+            else {
+                DrawRectangle(x, y,
+                    layout_.info_column_width, 100,
+                    BLUE);
+            }
         }
-        else {
-            DrawRectangle(x, y,
-                layout_.info_column_width, 100,
-                BLUE);
-        }
+
 
         DrawRectangle(x + 10, y + 10,
             layout_.info_column_width - 20, layout_.info_column_height - 20,
@@ -536,16 +546,121 @@ public:
         DrawText(("Walls: " + std::to_string(player2.GetWallsRemaining())).c_str(),
             x + 15, y + 60,
             22, BLUE);
+        if (!game_over) {
+            if (player1_turn) {
+                DrawText("YOUR TURN",
+                    x + 15, y + 150,
+                    22, RED);
+            }
+            else {
+                DrawText("YOUR TURN",
+                    x + 15, y + 20,
+                    22, BLUE);
+            }
+        }
 
-        if (player1_turn) {
-            DrawText("YOUR TURN",
-                x + 15, y + 150,
-                22, RED);
+    }
+
+    void DrawOperationMode(const bool move_mode) {
+        if (move_mode) {
+            DrawRectangle(layout_.mode_button_posx,
+                layout_.mode_button_posy,
+                layout_.mode_button_width,
+                layout_.mode_button_height,
+                DARKGREEN);
+            DrawText("MOVE",
+                layout_.mode_button_posx + 5,
+                layout_.mode_button_posy + 10,
+                22, WHITE);
+
+            DrawRectangle(layout_.mode_button_posx + layout_.mode_button_width,
+                layout_.mode_button_posy,
+                layout_.mode_button_width,
+                layout_.mode_button_height,
+                RAYWHITE);
+            DrawText("WALL",
+                layout_.mode_button_posx + layout_.mode_button_width + 5,
+                layout_.mode_button_posy + 10,
+                22, DARKGRAY);
+        }
+        if (!move_mode) {
+            DrawRectangle(layout_.mode_button_posx,
+                layout_.mode_button_posy,
+                layout_.mode_button_width,
+                layout_.mode_button_height,
+                RAYWHITE);
+            DrawText("MOVE",
+                layout_.mode_button_posx + 5,
+                layout_.mode_button_posy + 10,
+                22, DARKGRAY);
+
+            DrawRectangle(layout_.mode_button_posx + layout_.mode_button_width,
+                layout_.mode_button_posy,
+                layout_.mode_button_width,
+                layout_.mode_button_height,
+                DARKGREEN);
+            DrawText("WALL",
+                layout_.mode_button_posx + layout_.mode_button_width + 5,
+                layout_.mode_button_posy + 10,
+                22, WHITE);
+        }
+    }
+    void DrawControls(const bool move_mode, const bool game_over) {
+        if (game_over) {
+            DrawText("RESET",
+                layout_.mode_button_posx,
+                layout_.mode_button_posy + layout_.mode_button_height + 60,
+                20,
+                DARKGRAY);
+            DrawText("to Restart",
+                layout_.mode_button_posx,
+                layout_.mode_button_posy + layout_.mode_button_height + 80,
+                20,
+                DARKGRAY);
+        }
+        else if (move_mode) {
+            DrawText("Left Click",
+                layout_.mode_button_posx,
+                layout_.mode_button_posy + layout_.mode_button_height + 10,
+                20,
+                DARKGRAY);
+            DrawText("Move",
+                layout_.mode_button_posx,
+                layout_.mode_button_posy + layout_.mode_button_height + 30,
+                20,
+                DARKGRAY);
+            DrawText("Right Click",
+                layout_.mode_button_posx,
+                layout_.mode_button_posy + layout_.mode_button_height + 60,
+                20,
+                DARKGRAY);
+            DrawText("Switch Mode",
+                layout_.mode_button_posx,
+                layout_.mode_button_posy + layout_.mode_button_height + 80,
+                20,
+                DARKGRAY);
         }
         else {
-            DrawText("YOUR TURN",
-                x + 15, y + 20,
-                22, BLUE);
+            DrawText("Left Click",
+                layout_.mode_button_posx,
+                layout_.mode_button_posy + layout_.mode_button_height + 10,
+                20,
+                DARKGRAY);
+            DrawText("Place Wall",
+                layout_.mode_button_posx,
+                layout_.mode_button_posy + layout_.mode_button_height + 30,
+                20,
+                DARKGRAY);
+            DrawText("Right Click",
+                layout_.mode_button_posx,
+                layout_.mode_button_posy + layout_.mode_button_height + 60,
+                20,
+                DARKGRAY);
+            DrawText("Switch Mode",
+                layout_.mode_button_posx,
+                layout_.mode_button_posy + layout_.mode_button_height + 80,
+                20,
+                DARKGRAY);
         }
     }
 
@@ -570,20 +685,22 @@ public:
         // リセットボタン
         DrawRectangle(250, 10, 75, 45, BLACK);
         DrawText("RESET", 253, 25, 20, WHITE);
+
+        DrawText("Press RESET to apply settings.", 10, 60, 20, DARKGRAY);
     }
 
     // 勝者を表示
     void DrawEnd(const bool player1_win) {
         if (player1_win) {
             DrawText("RED WIN",
-                layout_.info_column_posx,
-                layout_.info_column_posy + 240,
+                layout_.mode_button_posx,
+                layout_.mode_button_posy,
                 30, RED);
         }
         else {
             DrawText("BLUE WIN",
-                layout_.info_column_posx,
-                layout_.info_column_posy + 240,
+                layout_.mode_button_posx,
+                layout_.mode_button_posy,
                 30, BLUE);
         }
     }
@@ -613,7 +730,7 @@ public:
             applied_config_
         );
     }
-    
+
     // ゲーム開始時の初期化
     void Start() {
         ApplyConfigAndReset();
@@ -743,7 +860,7 @@ public:
                     return;
                 }
                 // Player2のターンへ
-                player1_turn = false;
+                ChangeTurn();
             }
         }
         else {
@@ -756,7 +873,7 @@ public:
                     return;
                 }
                 // Player1のターンへ
-                player1_turn = true;
+                ChangeTurn();
             }
         }
     }
@@ -776,7 +893,7 @@ public:
             // 実際に配置
             board_.PlaceWall(wallpos);
             player1_.UseWall();
-            player1_turn = !player1_turn;            
+            ChangeTurn();
         }
         else {
             if (!board_.CanPlaceWall(wallpos, player2_)) {
@@ -788,52 +905,59 @@ public:
             }
             board_.PlaceWall(wallpos);
             player2_.UseWall();
-            player1_turn = !player1_turn;
+            ChangeTurn();
         }
     }
 
     // ルール設定画面の変更を受け取る
     void RuleChange(RuleButton button) {
-		if(button.board_size_decrease && config_.board_size > 3) {
-			config_.board_size--;
-		}
-		if(button.board_size_increase && config_.board_size < 15) {
-			config_.board_size++;
-		}
+        if(button.board_size_decrease && config_.board_size > 3) {
+            config_.board_size--;
+        }
+        if(button.board_size_increase && config_.board_size < 15) {
+            config_.board_size++;
+        }
         if (button.walls_decrease && config_.initial_walls > 0) {
-			config_.initial_walls--;
+            config_.initial_walls--;
         }
         if (button.walls_increase && config_.initial_walls < 99) {
             config_.initial_walls++;
         }
     }
     // RESETボタンが押された場合、設定を盤面へ適用してゲームを最初からやり直す
-	void Reset(RuleButton button) {
-		if (!button.on_reset) {
+    void Reset(RuleButton button) {
+        if (!button.on_reset) {
             return;
-		}
+        }
         ApplyConfigAndReset();
         // 新しい盤面サイズに合わせてウィンドウサイズも変更
         SetWindowSize(
             window_size.width,
             window_size.height
         );
-	}
+    }
 
     // 描画
     void Render(Position boardpos, WallPosition wallpos, RuleButton button) {
+		bool game_over = player1_win || player2_win;
         renderer_.DrawBackground(applied_config_);
         renderer_.DrawBoard(applied_config_);
-        if (move_mode) {
-            renderer_.DrawMouseCell(boardpos, player1_turn);
-        }
-        else {
-            renderer_.DrawMouseWall(wallpos, player1_turn);
+        if (!game_over) {
+            if (move_mode) {
+                renderer_.DrawMouseCell(boardpos, player1_turn);
+            }
+            else {
+                renderer_.DrawMouseWall(wallpos, player1_turn);
+            }
         }
         renderer_.DrawPlayer(player1_, player2_);
         renderer_.DrawWall(board_);
-        renderer_.DrawInfoColumn(player1_, player2_, player1_turn);
+        renderer_.DrawInfoColumn(player1_, player2_, player1_turn, game_over);
         renderer_.DrawRuleColumn(config_);
+        renderer_.DrawControls(move_mode, game_over);
+        if (!game_over) {
+            renderer_.DrawOperationMode(move_mode);
+        }
         if (player1_win) {
             renderer_.DrawEnd(true);
         }
@@ -843,6 +967,14 @@ public:
     }
 
 private:
+
+    void ChangeTurn() {
+        if (!player1_win && !player2_win) {
+            player1_turn = !player1_turn;
+            move_mode = true;
+        }
+    }
+
     // 現在のconfig_を実際のゲーム状態へ適用
     void ApplyConfigAndReset() {
 
@@ -874,9 +1006,12 @@ private:
                             + layout_.info_column_width
                             + 10;
 
-        window_size.height =layout_.board_y
+        window_size.height = std::max(layout_.board_y
                             + layout_.BoardHeight(applied_config_)
-                            + 120;
+                            + 20,
+                            layout_.mode_button_posy
+                            + layout_.mode_button_height
+                            + 120);
     }
     // UI上で現在設定されているルール
     GameConfig config_;
@@ -888,7 +1023,7 @@ private:
     Player player1_;
     Player player2_;
     Renderer renderer_;
-    
+
     // true : 移動モード
     // false : 壁配置モード
     bool move_mode = true;
