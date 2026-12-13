@@ -622,6 +622,7 @@ public:
             window_size.height,
             "Quoridor"
         );
+        SetTargetFPS(60);
     }
 
     // 画面上のマウス座標を盤面座標へ変換
