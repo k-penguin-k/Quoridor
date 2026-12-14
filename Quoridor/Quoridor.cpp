@@ -663,7 +663,9 @@ public:
             return;
         }
         Rectangle rectangle= layout_.GetWallRect(wallPos);
-        Color color = legal_wall ? (player1_turn ? Fade(theme_.player1, 0.5f) : Fade(theme_.player2, 0.5f)) : theme_.board_gap;
+        Color color = legal_wall
+            ? Fade(player1_turn ? theme_.player1 : theme_.player2, 0.5f)
+            : Fade(theme_.illegal, 0.6f);
         DrawRectangleRec(rectangle, color);
     }
 
@@ -826,7 +828,7 @@ private:
         bool game_over
     ) {
         DrawRectangleRounded(rect, 0.2f, 8, theme_.panel);
-        DrawLabel(player_name, rect.x + 10, rect.y + 10, 20, theme_.text);
+        DrawLabel(player_name, rect.x + 10, rect.y + 10, 20, player_color);
         DrawLabel("Walls ",
             rect.x + 10, rect.y + 40, 15, theme_.text);
         DrawLabel(std::to_string(player.GetWallsRemaining()).c_str(),
@@ -1044,7 +1046,8 @@ public:
 
     // 描画
     void Render(Position boardpos, WallPosition wallpos, RuleButton button) {
-		bool game_over = player1_win || player2_win;
+        ClearBackground(theme_.background);
+        bool game_over = player1_win || player2_win;
         renderer_.DrawBackground(applied_config_);
         renderer_.DrawBoard(applied_config_);
         renderer_.DrawWall(board_);
@@ -1183,7 +1186,6 @@ int main() {
 
         // 描画
         BeginDrawing();
-        ClearBackground(LIGHTGRAY);
 
         game.Render(boardpos, wallpos, rule_button);
 
