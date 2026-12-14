@@ -514,12 +514,12 @@ public:
     };
 
     // マウスがどの壁上にあるかを表示
-    void DrawMouseWall(WallPosition wallPos, bool player1_turn) {
+    void DrawMouseWall(WallPosition wallPos, bool player1_turn, bool legal_wall) {
         if (wallPos.position.col == -1 && wallPos.position.row == -1) {
             return;
         }
         Rectangle rectangle= layout_.GetWallRect(wallPos);
-        Color color = player1_turn ? PINK : SKYBLUE;
+        Color color = legal_wall ? (player1_turn ? PINK : SKYBLUE) : BLACK;
         DrawRectangleRec(rectangle, color);
     }
 
@@ -871,33 +871,28 @@ public:
         }
     }
 
+    bool IsLegalWall(WallPosition wallpos) {
+        const Player& current_player = player1_turn ? player1_ : player2_;
+        // 壁が置けるか
+        if (!board_.CanPlaceWall(wallpos, current_player)) {
+            return false;
+        }
+        // ゴールに到達できるか
+        if (!board_.CanReach(wallpos, player1_, true) ||
+            !board_.CanReach(wallpos, player2_, false)) {
+            return false;
+        }
+        return true;
+    }
+
     // 壁を配置
     void PlaceWall(WallPosition wallpos) {
-        if (player1_turn) {
-            // 壁が置けるか
-            if (!board_.CanPlaceWall(wallpos, player1_)) {
-                return;
-            }
-            // ゴールに到達できるか
-            if (!board_.CanReach(wallpos, player1_, true) ||
-                !board_.CanReach(wallpos, player2_, false)) {
-                return;
-            }
+        Player& current_player = player1_turn ? player1_ : player2_;
+        // 壁が置けるか
+        if (IsLegalWall(wallpos)) {
             // 実際に配置
             board_.PlaceWall(wallpos);
-            player1_.UseWall();
-            ChangeTurn();
-        }
-        else {
-            if (!board_.CanPlaceWall(wallpos, player2_)) {
-                return;
-            }
-            if (!board_.CanReach(wallpos, player1_, true) ||
-                !board_.CanReach(wallpos, player2_, false)) {
-                return;
-            }
-            board_.PlaceWall(wallpos);
-            player2_.UseWall();
+            current_player.UseWall();
             ChangeTurn();
         }
     }
@@ -935,17 +930,18 @@ public:
 		bool game_over = player1_win || player2_win;
         renderer_.DrawBackground(applied_config_);
         renderer_.DrawBoard(applied_config_);
+        renderer_.DrawWall(board_);
         if (!game_over) {
             if (move_mode) {
                 renderer_.DrawMouseCell(boardpos, player1_turn);
                 renderer_.DrawLegalMoves(board_, player1_, player2_, player1_turn);
             }
             else {
-                renderer_.DrawMouseWall(wallpos, player1_turn);
+                bool legal_wall = IsLegalWall(wallpos);
+                renderer_.DrawMouseWall(wallpos, player1_turn, legal_wall);
             }
         }
         renderer_.DrawPlayer(player1_, player2_);
-        renderer_.DrawWall(board_);
         renderer_.DrawInfoColumn(player1_, player2_, player1_turn, game_over);
         renderer_.DrawRuleColumn(config_);
         renderer_.DrawControls(move_mode, game_over);
