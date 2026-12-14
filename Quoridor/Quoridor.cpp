@@ -6,6 +6,7 @@
 #include <string>
 #include <utility>
 #include <vector>
+#include <cfloat>
 
 // ゲームルール
 struct GameConfig {
@@ -87,6 +88,23 @@ struct Layout {
     }
     int CellY(int row) const {
         return board_y + wall_thickness * (row + 1) + cell_size * row;
+    }
+
+    Rectangle GetWallRect(WallPosition wallpos) const {
+        int col = wallpos.position.col;
+        int row = wallpos.position.row;
+        if (wallpos.direction == WallDirection::Horizontal) {
+            int x = CellX(col);
+            int y = CellY(row) + cell_size;
+            return { static_cast<float>(x), static_cast<float>(y),
+                static_cast<float>(cell_size * 2 + wall_thickness), static_cast<float>(wall_thickness) };
+        }
+        else {
+            int x = CellX(col) + cell_size;
+            int y = CellY(row);
+            return { static_cast<float>(x), static_cast<float>(y),
+                static_cast<float>(wall_thickness), static_cast<float>(cell_size * 2 + wall_thickness) };
+        }
     }
 
     // 盤面サイズに伴う情報欄の移動
@@ -500,47 +518,19 @@ public:
         if (wallPos.position.col == -1 && wallPos.position.row == -1) {
             return;
         }
-        Color color;
-        if (player1_turn) {
-            color = PINK;
-        }
-        else {
-            color = SKYBLUE;
-        }
-        if (wallPos.direction == WallDirection::Horizontal) {
-            int x = layout_.board_x
-                    + layout_.wall_thickness * (wallPos.position.col + 1)
-                    + layout_.cell_size * wallPos.position.col;
-            int y = layout_.board_y
-                    + layout_.wall_thickness * (wallPos.position.row + 1)
-                    + layout_.cell_size * (wallPos.position.row + 1);
-            DrawRectangle(x, y,
-                layout_.cell_size * 2 + layout_.wall_thickness,
-                layout_.wall_thickness,
-                color);
-        }
-        if (wallPos.direction == WallDirection::Vertical) {
-            int x = layout_.board_x
-                    + layout_.wall_thickness * (wallPos.position.col + 1)
-                    + layout_.cell_size * (wallPos.position.col + 1);
-            int y = layout_.board_y
-                    + layout_.wall_thickness * (wallPos.position.row + 1)
-                    + layout_.cell_size * wallPos.position.row;
-            DrawRectangle(x, y,
-                layout_.wall_thickness,
-                layout_.cell_size * 2 + layout_.wall_thickness,
-                color);
-        }
+        Rectangle rectangle= layout_.GetWallRect(wallPos);
+        Color color = player1_turn ? PINK : SKYBLUE;
+        DrawRectangleRec(rectangle, color);
     }
 
     void DrawLegalMoves(const Board& board, const Player& player1, const Player& player2, bool player1_turn) {
         Position currentpos = player1_turn ? player1.GetPosition() : player2.GetPosition();
         Position opponentpos = player1_turn ? player2.GetPosition() : player1.GetPosition();
         std::vector<Position> legal_moves = board.GetLegalMoves(currentpos, opponentpos);
+        Color color = Fade(player1_turn ? RED : BLUE, 0.5f);
         for (const auto& pos : legal_moves) {
             int x = layout_.CellX(pos.col) + layout_.cell_size / 2;
             int y = layout_.CellY(pos.row) + layout_.cell_size / 2;
-            Color color = Fade(player1_turn ? RED : BLUE, 0.5f);
             DrawCircle(x, y, layout_.cell_size / 4, color);
         }
     }
@@ -563,7 +553,6 @@ public:
                     BLUE);
             }
         }
-
 
         DrawRectangle(x + 10, y + 10,
             layout_.info_column_width - 20, layout_.info_column_height - 20,
@@ -589,53 +578,34 @@ public:
                     22, BLUE);
             }
         }
-
     }
 
     void DrawOperationMode(const bool move_mode) {
-        if (move_mode) {
-            DrawRectangle(layout_.mode_button_posx,
-                layout_.mode_button_posy,
-                layout_.mode_button_width,
-                layout_.mode_button_height,
-                DARKGREEN);
-            DrawText("MOVE",
-                layout_.mode_button_posx + 5,
-                layout_.mode_button_posy + 10,
-                22, WHITE);
+        Color move_base_color = move_mode ? DARKGREEN : RAYWHITE;
+        Color wall_base_color = move_mode ? RAYWHITE : DARKGREEN;
+        Color move_text_color = move_mode ? WHITE : DARKGRAY;
+        Color wall_text_color = move_mode ? DARKGRAY : WHITE;
+        DrawRectangle(layout_.mode_button_posx,
+            layout_.mode_button_posy,
+            layout_.mode_button_width,
+            layout_.mode_button_height,
+            move_base_color);
+        DrawText("MOVE",
+            layout_.mode_button_posx + 5,
+            layout_.mode_button_posy + 10,
+            22, move_text_color);
 
-            DrawRectangle(layout_.mode_button_posx + layout_.mode_button_width,
-                layout_.mode_button_posy,
-                layout_.mode_button_width,
-                layout_.mode_button_height,
-                RAYWHITE);
-            DrawText("WALL",
-                layout_.mode_button_posx + layout_.mode_button_width + 5,
-                layout_.mode_button_posy + 10,
-                22, DARKGRAY);
-        }
-        if (!move_mode) {
-            DrawRectangle(layout_.mode_button_posx,
-                layout_.mode_button_posy,
-                layout_.mode_button_width,
-                layout_.mode_button_height,
-                RAYWHITE);
-            DrawText("MOVE",
-                layout_.mode_button_posx + 5,
-                layout_.mode_button_posy + 10,
-                22, DARKGRAY);
-
-            DrawRectangle(layout_.mode_button_posx + layout_.mode_button_width,
-                layout_.mode_button_posy,
-                layout_.mode_button_width,
-                layout_.mode_button_height,
-                DARKGREEN);
-            DrawText("WALL",
-                layout_.mode_button_posx + layout_.mode_button_width + 5,
-                layout_.mode_button_posy + 10,
-                22, WHITE);
-        }
+        DrawRectangle(layout_.mode_button_posx + layout_.mode_button_width,
+            layout_.mode_button_posy,
+            layout_.mode_button_width,
+            layout_.mode_button_height,
+            wall_base_color);
+        DrawText("WALL",
+            layout_.mode_button_posx + layout_.mode_button_width + 5,
+            layout_.mode_button_posy + 10,
+            22, wall_text_color);
     }
+
     void DrawControls(const bool move_mode, const bool game_over) {
         if (game_over) {
             DrawText("RESET",
@@ -649,15 +619,10 @@ public:
                 20,
                 DARKGRAY);
         }
-        else if (move_mode) {
+        else{
             DrawText("Left Click",
                 layout_.mode_button_posx,
                 layout_.mode_button_posy + layout_.mode_button_height + 10,
-                20,
-                DARKGRAY);
-            DrawText("Move",
-                layout_.mode_button_posx,
-                layout_.mode_button_posy + layout_.mode_button_height + 30,
                 20,
                 DARKGRAY);
             DrawText("Right Click",
@@ -670,28 +635,20 @@ public:
                 layout_.mode_button_posy + layout_.mode_button_height + 80,
                 20,
                 DARKGRAY);
-        }
-        else {
-            DrawText("Left Click",
-                layout_.mode_button_posx,
-                layout_.mode_button_posy + layout_.mode_button_height + 10,
-                20,
-                DARKGRAY);
-            DrawText("Place Wall",
-                layout_.mode_button_posx,
-                layout_.mode_button_posy + layout_.mode_button_height + 30,
-                20,
-                DARKGRAY);
-            DrawText("Right Click",
-                layout_.mode_button_posx,
-                layout_.mode_button_posy + layout_.mode_button_height + 60,
-                20,
-                DARKGRAY);
-            DrawText("Switch Mode",
-                layout_.mode_button_posx,
-                layout_.mode_button_posy + layout_.mode_button_height + 80,
-                20,
-                DARKGRAY);
+            if (move_mode) {
+                DrawText("Move",
+                    layout_.mode_button_posx,
+                    layout_.mode_button_posy + layout_.mode_button_height + 30,
+                    20,
+                    DARKGRAY);
+            }
+            else {
+                DrawText("Place Wall",
+                    layout_.mode_button_posx,
+                    layout_.mode_button_posy + layout_.mode_button_height + 30,
+                    20,
+                    DARKGRAY);
+            }
         }
     }
 
@@ -793,37 +750,42 @@ public:
     // マウス座標を壁の位置へ変換
     WallPosition ScreenToWall(Vector2 mousePos) const {
         int boardSize = applied_config_.board_size;
-        for (int col = 0; col < boardSize - 1; col++) {
-            for (int row = 0; row < boardSize - 1; row++) {
-                int x = layout_.board_x
-                        + layout_.wall_thickness * (col + 1)
-                        + layout_.cell_size * (col + 1);
-                int y = layout_.board_y
-                        + layout_.wall_thickness * (row + 1)
-                        + layout_.cell_size * row;
-                if (mousePos.x >= x && mousePos.x < x + layout_.wall_thickness &&
-                    mousePos.y >= y && mousePos.y < y + layout_.cell_size * 2 + layout_.wall_thickness) {
-                    return {{ col, row }, WallDirection::Vertical};
+        WallPosition min_wallpos = { { -1, -1 }, WallDirection::Horizontal };
+        if (mousePos.x >= layout_.board_x &&
+            mousePos.x < layout_.board_x + layout_.wall_thickness * (boardSize + 1) + layout_.cell_size * boardSize &&
+            mousePos.y >= layout_.board_y &&
+            mousePos.y < layout_.board_y + layout_.wall_thickness * (boardSize + 1) + layout_.cell_size * boardSize) {
+            float min_distance = FLT_MAX;
+            for (int col = 0; col < boardSize - 1; col++) {
+                for (int row = 0; row < boardSize - 1; row++) {
+                    Rectangle wallRect = layout_.GetWallRect({ { col, row }, WallDirection::Vertical });
+                    if(mousePos.x >= wallRect.x && mousePos.x < wallRect.x + wallRect.width &&
+                        mousePos.y >= wallRect.y && mousePos.y < wallRect.y + wallRect.height) {
+                        // マウスが壁の範囲内にいる場合
+                        float dx = wallRect.x + (wallRect.width / 2) - mousePos.x;
+                        float dy = wallRect.y + (wallRect.height / 2) - mousePos.y;
+                        float distance = dx * dx + dy * dy;
+                        if (distance < min_distance) {
+                            min_distance = distance;
+                            min_wallpos = { { col, row }, WallDirection::Vertical };
+                        }
+                    }
+                    wallRect = layout_.GetWallRect({ { col, row }, WallDirection::Horizontal });
+                    if (mousePos.x >= wallRect.x && mousePos.x < wallRect.x + wallRect.width &&
+                        mousePos.y >= wallRect.y && mousePos.y < wallRect.y + wallRect.height) {
+                        // マウスが壁の範囲内にいる場合
+                        float dx = wallRect.x + (wallRect.width / 2) - mousePos.x;
+                        float dy = wallRect.y + (wallRect.height / 2) - mousePos.y;
+                        float distance = dx * dx + dy * dy;
+                        if (distance < min_distance) {
+                            min_distance = distance;
+                            min_wallpos = { { col, row }, WallDirection::Horizontal };
+                        }
+                    }
                 }
             }
         }
-
-        for (int col = 0; col < boardSize - 1; col++) {
-            for (int row = 0; row < boardSize - 1; row++) {
-                int x = layout_.board_x
-                        + layout_.wall_thickness * (col + 1)
-                        + layout_.cell_size *  col;
-                int y = layout_.board_y
-                        + layout_.wall_thickness * (row + 1)
-                        + layout_.cell_size * (row + 1);
-                if (mousePos.x >= x && mousePos.x < x + layout_.cell_size * 2 + layout_.wall_thickness &&
-                    mousePos.y >= y && mousePos.y < y + layout_.wall_thickness) {
-                    return {{ col, row }, WallDirection::Horizontal};
-                }
-            }
-        }
-        // 範囲外
-        return {{ -1, -1 },WallDirection::Horizontal};
+        return min_wallpos;
     }
 
     // マウス座標がどのルール設定ボタンに対応しているか
