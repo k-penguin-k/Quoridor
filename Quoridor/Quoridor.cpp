@@ -242,6 +242,25 @@ public:
         return false;
     }
 
+    std::vector<Position> GetLegalMoves(
+        Position currentpos,
+        Position opponentpos
+    ) const {
+        std::vector<Position> legal_moves;
+        for (int dcol = -2; dcol <= 2; dcol++) {
+            for (int drow = -2; drow <= 2; drow++) {
+                if (std::abs(dcol) + std::abs(drow) > 2) {
+                    continue;
+                }
+                Position newpos = { currentpos.col + dcol, currentpos.row + drow };
+                if (CanMove(currentpos, opponentpos, newpos)) {
+                    legal_moves.push_back(newpos);
+                }
+            }
+        }
+        return legal_moves;
+    }
+
     // プレイヤーがゴールに到達したか
     // Player1は上端(row == 0)がゴール
     // Player2は下端(row == board_size - 1)がゴール
@@ -511,6 +530,18 @@ public:
                 layout_.wall_thickness,
                 layout_.cell_size * 2 + layout_.wall_thickness,
                 color);
+        }
+    }
+
+    void DrawLegalMoves(const Board& board, const Player& player1, const Player& player2, bool player1_turn) {
+        Position currentpos = player1_turn ? player1.GetPosition() : player2.GetPosition();
+        Position opponentpos = player1_turn ? player2.GetPosition() : player1.GetPosition();
+        std::vector<Position> legal_moves = board.GetLegalMoves(currentpos, opponentpos);
+        for (const auto& pos : legal_moves) {
+            int x = layout_.CellX(pos.col) + layout_.cell_size / 2;
+            int y = layout_.CellY(pos.row) + layout_.cell_size / 2;
+            Color color = Fade(player1_turn ? RED : BLUE, 0.5f);
+            DrawCircle(x, y, layout_.cell_size / 4, color);
         }
     }
 
@@ -945,6 +976,7 @@ public:
         if (!game_over) {
             if (move_mode) {
                 renderer_.DrawMouseCell(boardpos, player1_turn);
+                renderer_.DrawLegalMoves(board_, player1_, player2_, player1_turn);
             }
             else {
                 renderer_.DrawMouseWall(wallpos, player1_turn);
